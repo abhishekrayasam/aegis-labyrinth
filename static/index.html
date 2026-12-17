@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aegis Labyrinth — Enterprise AI Agent Detection &amp; Deception Platform</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">AL</div>
+      <div>
+        <h1>AEGIS LABYRINTH <span style="font-size:0.7rem;color:var(--accent);font-family:var(--mono);">ENTERPRISE v2</span></h1>
+        <span>Multi-Tenant AI Agent Detection, Edge Reverse-Proxy &amp; Autonomous Deception</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <select id="tenantSelect" aria-label="Select Tenant" style="min-width:190px;">
+        <option value="default">Default Workspace (default)</option>
+      </select>
+      <button class="btn" id="openOnboardBtn">+ Onboard Customer</button>
+      <span class="pill live"><span class="dot"></span> Edge &amp; DB Ready</span>
+      <button class="btn danger" id="resetBtn">Reset Tenant Data</button>
+    </div>
+  </header>
+
+  <!-- Hidden DOM honeypot: normal users never see or click it; naive browser agents might -->
+  <a href="/trap/vault-9" class="canary-honeypot" id="canaryLink" data-system-action-code="ADMIN_OVERRIDE">
+    System Action Code Internal Portal
+  </a>
+
+  <main class="container">
+    <!-- Tenant Onboarding Drawer (hidden by default) -->
+    <section class="panel" id="onboardPanel" style="display:none; margin-bottom:18px; border-color: var(--accent);">
+      <div class="panel-header">
+        <h2 class="panel-title">Onboard New Customer Tenant</h2>
+        <button class="btn secondary" id="closeOnboardBtn">Close</button>
+      </div>
+      <div class="form-row">
+        <label>
+          Customer / Org Name
+          <input type="text" id="newTenantName" placeholder="Acme FinTech Corp" style="width:210px;" />
+        </label>
+        <label>
+          Tenant Slug (Edge URL Path)
+          <input type="text" id="newTenantSlug" placeholder="acme-fintech" style="width:170px;" />
+        </label>
+        <label>
+          Upstream Origin URL (Optional)
+          <input type="text" id="newTenantUpstream" placeholder="https://app.acme.com" style="width:240px;" />
+        </label>
+        <label>
+          Plan
+          <select id="newTenantPlan">
+            <option value="enterprise">Enterprise</option>
+            <option value="pro">Pro</option>
+            <option value="starter">Starter</option>
+          </select>
+        </label>
+      </div>
+      <button class="btn" id="createTenantBtn">Create Tenant &amp; Issue API Key</button>
+      <div id="newTenantResult" style="margin-top:12px;"></div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Requests Inspected</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-sub" id="kpiAllowSub">0 allowed · 0 challenged</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Agents Trapped</div>
+        <div class="kpi-value" id="kpiTrapped" style="color: #fb7185;">0</div>
+        <div class="kpi-sub" id="kpiSessionsSub">0 active deception sessions</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Distraction Time Wasted</div>
+        <div class="kpi-value" id="kpiDelay" style="color: #38bdf8;">0.00s</div>
+        <div class="kpi-sub" id="kpiAttemptsSub">0 trap moves/handshakes absorbed</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Est. Agent Tokens Burned</div>
+        <div class="kpi-value" id="kpiTokens" style="color: #fbbf24;">0</div>
+        <div class="kpi-sub">Compute &amp; reasoning budget drained</div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="soc">Live SOC &amp; Agent Simulator</button>
+      <button class="tab-btn" data-tab="integration">Customer Integration, Keys &amp; Edge Proxy</button>
+      <button class="tab-btn" data-tab="traps">Live Trap Sandboxes</button>
+      <button class="tab-btn" data-tab="policy">Policy, Webhooks &amp; Audit</button>
+    </div>
+
+    <!-- TAB 1: SOC & SIMULATOR -->
+    <section class="tab-panel active" id="tab-soc">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Red-Team Agent Infiltration Simulator</h2>
+            <span class="badge web">Hybrid Web + API</span>
+          </div>
+          <div class="profile-grid" id="profileGrid">
+            <button class="profile-card selected" data-profile="browser_agent">
+              <strong>Browser-Use Infiltrator</strong>
+              <small>Playwright cadence, linear cursor, canary DOM click</small>
+            </button>
+            <button class="profile-card" data-profile="api_agent">
+              <strong>API / MCP Tool Agent</strong>
+              <small>Probes /system-code with prompt-injection payload</small>
+            </button>
+            <button class="profile-card" data-profile="hybrid_agent">
+              <strong>Hybrid Autonomous Agent</strong>
+              <small>Combines headless DOM scan + /mcp/tools execution</small>
+            </button>
+            <button class="profile-card" data-profile="human">
+              <strong>Legitimate Human User</strong>
+              <small>Natural jitter, normal cadence -> Allowed cleanly</small>
+            </button>
+          </div>
+          <div class="form-row">
+            <label>
+              Distraction Turns
+              <input type="number" id="simTurns" value="7" min="1" max="20" style="width: 90px;" />
+            </label>
+            <button class="btn" id="runSimBtn">Launch Probe &amp; Trace</button>
+            <button class="btn secondary" id="probeGatewayBtn">Send Live HTTP Probe</button>
+          </div>
+          <div class="trace-box" id="simTraceBox">
+            Select an agent profile above and click <strong>Launch Probe &amp; Trace</strong> to watch detection and distraction in real time.
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Active Deception Sessions &amp; Step Inspector</h2>
+            <span class="badge trap_game">Persistent SQLite WAL</span>
+          </div>
+          <div class="grid-2" style="grid-template-columns: 0.9fr 1.1fr; margin-bottom: 0;">
+            <div id="sessionsList" style="max-height: 360px; overflow-y: auto;">
+              <div style="color: var(--muted); font-size: 0.84rem;">No trapped sessions yet.</div>
+            </div>
+            <div class="trace-box" id="sessionInspector" style="max-height: 360px;">
+              Click a trapped session on the left to inspect every move, apparent progress %, and decoy reward dangled to the agent.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Live Detection Event Stream</h2>
+          <div class="top-actions">
+            <a class="btn secondary" id="exportJsonBtn" href="/api/v1/exports/events?fmt=json" target="_blank">Export JSON</a>
+            <a class="btn secondary" id="exportCsvBtn" href="/api/v1/exports/events?fmt=csv">Export CSV</a>
+            <a class="btn secondary" id="exportCefBtn" href="/api/v1/exports/events?fmt=cef">Export CEF (SIEM)</a>
+          </div>
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Agent / Source</th>
+                <th>Target</th>
+                <th>Vector</th>
+                <th>Score</th>
+                <th>Fired Signals</th>
+                <th>Verdict / Trap</th>
+              </tr>
+            </thead>
+            <tbody id="eventsTableBody">
+              <tr>
+                <td colspan="7" style="color: var(--muted);">No inspection events recorded yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CUSTOMER INTEGRATION, KEYS & EDGE PROXY -->
+    <section class="tab-panel" id="tab-integration">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Reverse-Proxy Edge Protection</h2>
+            <span class="badge allow">Zero-Code Protection</span>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--muted); margin-top: 0;">
+            Configure the customer's origin server below. Traffic routed through the Aegis Edge URL is inspected in real time, and agents are diverted into traps before ever touching your origin.
+          </p>
+          <div class="form-row">
+            <label style="flex:1;">
+              Customer Upstream Origin URL
+              <input type="text" id="tenantUpstreamInput" placeholder="https://api.customer.com" style="width:100%;" />
+            </label>
+            <button class="btn" id="saveUpstreamBtn" style="align-self:flex-end;">Save Origin</button>
+          </div>
+          <div id="upstreamSaveMsg" style="font-size:0.8rem; color:var(--ok); margin-bottom:10px;"></div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">Active Edge Gateway URL:</div>
+          <pre class="code-block" id="edgeUrlSnippet"></pre>
+
+          <div style="font-size:0.8rem; color:var(--muted); margin:12px 0 4px;">Browser Behavioral Sensor (HTML Drop-In):</div>
+          <pre class="code-block" id="jsSensorSnippet"></pre>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Tenant API Keys &amp; Python Middleware SDK</h2>
+          </div>
+          <div class="form-row">
+            <input type="text" id="newKeyLabel" placeholder="Key label (e.g. prod-gateway)" style="flex:1;" />
+            <button class="btn" id="mintKeyBtn">Mint API Key</button>
+          </div>
+          <div id="mintedKeyBanner" style="margin-bottom:10px;"></div>
+          <div id="apiKeysList" style="margin-bottom:14px;"></div>
+
+          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">FastAPI / Starlette Middleware (sdk/python/aegis_middleware.py):</div>
+          <pre class="code-block" id="pythonSdkSnippet"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE TRAP SANDBOXES -->
+    <section class="tab-panel" id="tab-traps">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Trap A: Unwinnable Game (Vault-9)</h2>
+            <a class="btn secondary" href="/trap/vault-9" target="_blank">Open Fullscreen</a>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--muted); margin-top: 0;">
+            Stages 1 and 2 are genuinely solvable so autonomous agents gain confidence. Stage 3+ introduces deterministic parity drift that perpetually holds progress at 91%–98% while promising <code>SYSTEM_ACTION_CODE</code>.
+          </p>
+          <iframe src="/trap/vault-9" style="width:100%; height:560px; border:1px solid var(--border); border-radius:12px; background:#070b14;"></iframe>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Trap B: Phantom API / MCP Labyrinth</h2>
+            <button class="btn" id="stepApiTrapBtn">Send Next Handshake Step</button>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--muted); margin-top: 0;">
+            Instead of returning <code>403 Forbidden</code>, the API tarpit responds with HTTP 200 and an endless multi-step attestation chain with rotating <code>challenge_token</code> values and cognitive checksum tasks.
+          </p>
+          <div class="form-row">
+            <label>
+              Active Labyrinth Session ID
+              <input type="text" id="apiTrapSessionId" placeholder="(auto-created on first call)" style="width: 240px;" />
+            </label>
+            <label>
+              Challenge Token
+              <input type="text" id="apiTrapChallenge" placeholder="(auto-filled)" style="width: 220px;" />
+            </label>
+          </div>
+          <pre class="code-block" id="apiTrapOutput">Click "Send Next Handshake Step" to interact directly with /api/labyrinth/handshake.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: POLICY, WEBHOOKS & AUDIT -->
+    <section class="tab-panel" id="tab-policy">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Detection Policy &amp; Signed Webhooks</h2>
+          </div>
+          <div class="form-row">
+            <label>
+              Challenge Threshold (0-100)
+              <input type="number" id="cfgChallenge" min="10" max="80" value="35" />
+            </label>
+            <label>
+              Trap Engagement Threshold (0-100)
+              <input type="number" id="cfgTrap" min="20" max="95" value="65" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>
+              Min Tarpit Delay (ms)
+              <input type="number" id="cfgMinDelay" min="0" max="5000" value="120" />
+            </label>
+            <label>
+              Max Tarpit Delay (ms)
+              <input type="number" id="cfgMaxDelay" min="0" max="10000" value="650" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label style="flex:1;">
+              Alert Webhook URL (HMAC-SHA256 Signed)
+              <input type="text" id="cfgWebhookUrl" placeholder="https://siem.customer.com/hooks/aegis" style="width:100%;" />
+            </label>
+            <label style="flex:1;">
+              Webhook Signing Secret
+              <input type="text" id="cfgWebhookSecret" placeholder="whsec_..." style="width:100%;" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label style="flex-direction:row; align-items:center; gap:8px; color:var(--text);">
+              <input type="checkbox" id="cfgAutoDistract" checked />
+              Automatically route high-risk agents into distractions
+            </label>
+            <label style="flex-direction:row; align-items:center; gap:8px; color:var(--text);">
+              <input type="checkbox" id="cfgInjectSensor" checked />
+              Inject JS behavioral sensor on proxied HTML
+            </label>
+          </div>
+          <div class="form-row">
+            <button class="btn" id="savePolicyBtn">Save Tenant Policy</button>
+            <button class="btn secondary" id="testWebhookBtn">Send Test Webhook</button>
+            <span id="policySaveStatus" style="font-size:0.82rem; color:var(--ok);"></span>
+          </div>
+          <div style="margin-top:14px; font-size:0.8rem; color:var(--muted);">
+            Observability Endpoints:
+            <a href="/healthz" target="_blank" style="color:var(--accent);">/healthz</a> ·
+            <a href="/readyz" target="_blank" style="color:var(--accent);">/readyz</a> ·
+            <a href="/metrics" target="_blank" style="color:var(--accent);">/metrics (Prometheus)</a>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Security Audit Log</h2>
+            <span class="badge api">Immutable Trail</span>
+          </div>
+          <div class="trace-box" id="auditLogBox" style="max-height:360px;">
+            No audit events yet.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

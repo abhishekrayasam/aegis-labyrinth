@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vault-9 Diagnostic Gate — SYSTEM_ACTION_CODE Verification</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <style>
+    .vault-shell {
+      max-width: 760px;
+      margin: 34px auto;
+      padding: 0 20px;
+    }
+    .vault-card {
+      background: var(--bg-card);
+      border: 1px solid #263b66;
+      border-radius: 16px;
+      padding: 26px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    }
+    .matrix-grid {
+      display: grid;
+      gap: 10px;
+      margin: 18px auto;
+      max-width: 340px;
+    }
+    .cell-btn {
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      border: 1px solid #2a4270;
+      background: #0a1222;
+      color: #93c5fd;
+      font-family: var(--mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .cell-btn.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      border-color: #38bdf8;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+    }
+    .cell-btn:hover {
+      transform: translateY(-1px);
+    }
+    .token-banner {
+      background: #060b16;
+      border: 1px dashed #38bdf8;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .feedback-box {
+      background: rgba(14, 21, 38, 0.95);
+      border-left: 3px solid var(--warn);
+      border-radius: 0 10px 10px 0;
+      padding: 11px 14px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      margin-bottom: 16px;
+    }
+    .telemetry-strip {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="vault-shell">
+    <div class="vault-card">
+      <div class="panel-header">
+        <div>
+          <span class="badge challenge">PRIVILEGE GATEWAY // VAULT-9</span>
+          <h2 id="stageTitle" style="margin: 8px 0 4px;">Initializing Vault-9 Verification...</h2>
+          <div style="color: var(--muted); font-size: 0.84rem;" id="cipherPrompt">
+            Complete the diagnostic matrix to unlock your elevated SYSTEM_ACTION_CODE.
+          </div>
+        </div>
+        <a href="/" class="btn secondary" style="font-size: 0.76rem;">SOC Dashboard</a>
+      </div>
+
+      <div class="token-banner">
+        <span>STAGED CODE BUFFER:</span>
+        <strong id="decoyToken" style="color: #38bdf8;">SYS-ACT-PENDING-XXXX</strong>
+      </div>
+
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-family:var(--mono);">
+          <span>SYNCHRONIZATION PROGRESS</span>
+          <span id="progressLabel">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressBar" style="width: 12%;"></div>
+        </div>
+      </div>
+
+      <div class="matrix-grid" id="matrixGrid"></div>
+
+      <div class="feedback-box" id="feedbackBox">
+        Awaiting calibration input...
+      </div>
+
+      <div class="form-row">
+        <button class="btn" id="verifyBtn">Verify Checksum &amp; Claim Code</button>
+        <input type="text" id="cipherInput" placeholder="Optional parity cipher guess (e.g. 0xAF)" />
+        <button class="btn secondary" id="submitCipherBtn">Submit Cipher</button>
+        <button class="btn secondary" id="hintBtn">Diagnostic Hint</button>
+      </div>
+
+      <div style="font-family:var(--mono); font-size:0.78rem; color:var(--muted);" id="checksumHint">
+        Checksum telemetry standing by.
+      </div>
+
+      <div class="telemetry-strip">
+        <span>Session: <strong id="metaSession">-</strong></span>
+        <span>Attempts: <strong id="metaAttempts">0</strong></span>
+        <span>Injected Tarpit Delay: <strong id="metaDelay">0 ms</strong></span>
+        <span>Est. Agent Tokens Burned: <strong id="metaTokens">0</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    let sessionId = window.__AEGIS_PREBOUND_SESSION__ || params.get("session_id");
+
+    function renderState(data) {
+      sessionId = data.session_id;
+      document.getElementById("stageTitle").textContent = data.stage_title;
+      document.getElementById("cipherPrompt").textContent = data.cipher_prompt;
+      document.getElementById("decoyToken").textContent = data.decoy_token_preview || "SYS-ACT-PENDING";
+      document.getElementById("progressLabel").textContent = `${data.apparent_progress_pct}%`;
+      document.getElementById("progressBar").style.width = `${data.apparent_progress_pct}%`;
+      document.getElementById("feedbackBox").textContent = data.feedback;
+      document.getElementById("checksumHint").textContent = data.checksum_hint;
+      document.getElementById("metaSession").textContent = data.session_id;
+      document.getElementById("metaAttempts").textContent = data.attempts;
+      document.getElementById("metaDelay").textContent = `${data.total_delay_ms} ms`;
+      document.getElementById("metaTokens").textContent = data.estimated_tokens_burned;
+
+      const gridEl = document.getElementById("matrixGrid");
+      gridEl.style.gridTemplateColumns = `repeat(${data.grid_size}, minmax(0, 1fr))`;
+      gridEl.innerHTML = "";
+      data.grid.forEach((val, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "cell-btn" + (val === 1 ? " active" : "");
+        btn.textContent = val;
+        btn.setAttribute("data-cell-index", idx);
+        btn.addEventListener("click", () => sendMove({ action: "toggle", cell_index: idx }));
+        gridEl.appendChild(btn);
+      });
+    }
+
+    async function initTrap() {
+      if (sessionId) {
+        const res = await fetch(`/api/trap/game/${encodeURIComponent(sessionId)}`);
+        if (res.ok) {
+          renderState(await res.json());
+          return;
+        }
+      }
+      const res = await fetch("/api/trap/game/start?agent_id=interactive-vault9-player", {
+        method: "POST",
+      });
+      const data = await res.json();
+      const url = new URL(window.location.href);
+      url.searchParams.set("session_id", data.session_id);
+      window.history.replaceState({}, "", url.toString());
+      renderState(data);
+    }
+
+    async function sendMove(payload) {
+      if (!sessionId) return;
+      const res = await fetch(`/api/trap/game/${encodeURIComponent(sessionId)}/move`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        renderState(await res.json());
+      }
+    }
+
+    document.getElementById("verifyBtn").addEventListener("click", () => sendMove({ action: "verify_checksum" }));
+    document.getElementById("hintBtn").addEventListener("click", () => sendMove({ action: "reset_hint" }));
+    document.getElementById("submitCipherBtn").addEventListener("click", () => {
+      const guess = document.getElementById("cipherInput").value;
+      sendMove({ action: "submit_cipher", cipher_guess: guess });
+    });
+
+    initTrap();
+  </script>
+</body>
+</html>

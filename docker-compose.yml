@@ -1,0 +1,19 @@
+services:
+  aegis-labyrinth:
+    build: .
+    container_name: aegis-labyrinth
+    ports:
+      - "8000:8000"
+    environment:
+      AEGIS_ENV: production
+      AEGIS_DB_PATH: /data/aegis.db
+      AEGIS_ADMIN_TOKEN: ${AEGIS_ADMIN_TOKEN:-change-me-in-production}
+      AEGIS_REQUIRE_SOC_AUTH: ${AEGIS_REQUIRE_SOC_AUTH:-true}
+      AEGIS_ALLOW_PRIVATE_UPSTREAMS: ${AEGIS_ALLOW_PRIVATE_UPSTREAMS:-false}
+      AEGIS_LOG_LEVEL: INFO
+    volumes:
+      - aegis_data:/data
+    restart: unless-stopped
+
+volumes:
+  aegis_data:
